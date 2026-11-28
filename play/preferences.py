@@ -2,9 +2,13 @@
 
 Works with a gamepad too: the window moves the focus with the d-pad, A activates the
 focused row, B goes back a page or closes."""
-from gi.repository import Adw, Gio, Gtk
+import os
+
+from gi.repository import Adw, Gio, GLib, Gtk
 
 import sources
+import systems
+from sources.roms import DEFAULT_FOLDERS
 
 
 class Preferences(Adw.PreferencesDialog):
@@ -22,6 +26,14 @@ class Preferences(Adw.PreferencesDialog):
                                           description="Any app or command, shown with the rest")
         page.add(self.added)
         self.fill_added()
+        self.folders = Adw.PreferencesGroup(
+            title="ROM folders",
+            description="Game files for emulators. Mesale Play never provides games or BIOS files: use copies you own.")
+        page.add(self.folders)
+        self.fill_folders()
+        self.emulators = Adw.PreferencesGroup(title="Emulator for each system")
+        page.add(self.emulators)
+        self.fill_emulators()
         self.hidden = Adw.PreferencesGroup(title="Hidden games")
         page.add(self.hidden)
         self.fill_hidden()
@@ -125,6 +137,101 @@ class Preferences(Adw.PreferencesDialog):
         self.fill_added()
         self.mark_changed()
         self.pop_subpage()
+
+    # ROM folders ------------------------------------------------------------------
+
+    def fill_folders(self):
+        for row in getattr(self, "folder_rows", []):
+            self.folders.remove(row)
+        self.folder_rows = []
+        for path in DEFAULT_FOLDERS:
+            if os.path.isdir(os.path.expanduser(path)):
+                self.folder_rows.append(Adw.ActionRow(title=path, subtitle="Always read, sorted into one folder per system"))
+        for entry in self.settings.data["rom_folders"]:
+            system = systems.SYSTEMS.get(entry.get("system"))
+            row = Adw.ActionRow(title=entry["path"].replace(GLib.get_home_dir(), "~", 1),
+                                subtitle=system.name if system else "Sorted into one folder per system")
+            remove = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, tooltip_text="Remove",
+                                css_classes=["flat"])
+            remove.connect("clicked", self.on_folder_removed, entry["path"])
+            row.add_suffix(remove)
+            self.folder_rows.append(row)
+        add = Adw.ActionRow(title="Add a folder…", subtitle="Then choose its system", activatable=True)
+        add.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        add.connect("activated", lambda _r: self.choose_folder())
+        self.folder_rows.append(add)
+        for row in self.folder_rows:
+            self.folders.add(row)
+
+    def on_folder_removed(self, _button, path):
+        self.settings.remove_rom_folder(path)
+        self.fill_folders()
+        self.mark_changed()
+
+    def choose_folder(self):
+        dialog = Gtk.FileDialog(title="Choose a ROM folder")
+        dialog.select_folder(self.get_root(), None, self.on_folder_chosen)
+
+    def on_folder_chosen(self, dialog, result):
+        try:
+            folder = dialog.select_folder_finish(result).get_path()
+        except GLib.Error:
+            return   # cancelled
+        options = [("auto", "Sorted into subfolders", "snes, ps2, gba… as ES-DE names them")]
+        options += [(s.id, s.name, ", ".join(s.extensions) or "game folders")
+                    for s in sorted(systems.SYSTEMS.values(), key=lambda s: s.name)]
+        self.choice_page(f"What is in {os.path.basename(folder)}?", options,
+                         lambda system: self.add_folder(folder, system))
+
+    def add_folder(self, folder, system):
+        self.settings.add_rom_folder(folder, system)
+        self.fill_folders()
+        self.mark_changed()
+
+    # Emulators --------------------------------------------------------------------
+
+    def fill_emulators(self):
+        for row in getattr(self, "emulator_rows", []):
+            self.emulators.remove(row)
+        self.emulator_rows = []
+        for system in systems.SYSTEMS.values():
+            installed = systems.available(system.id)
+            if not installed:
+                continue
+            chosen = self.settings.data["emulators"].get(system.id)
+            names = {e: systems.emulator_name(e) for e, _ in installed}
+            current = names.get(chosen) or f"Best installed: {names[installed[0][0]]}"
+            row = Adw.ActionRow(title=system.name, subtitle=current, activatable=True)
+            row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            row.connect("activated", lambda _r, s=system, n=names, i=installed: self.choose_emulator(s, n, i))
+            self.emulator_rows.append(row)
+        if not self.emulator_rows:
+            self.emulators.set_description("No emulator is installed yet. Mesale Center, Features, Gaming has them.")
+        else:
+            self.emulators.set_description("Systems with an emulator installed. More are in Mesale Center, Features.")
+        for row in self.emulator_rows:
+            self.emulators.add(row)
+
+    def choose_emulator(self, system, names, installed):
+        options = [("", "Best installed", names[installed[0][0]])] + [(e, names[e], "") for e, _ in installed]
+        self.choice_page(system.name, options, lambda emulator: self.set_emulator(system.id, emulator))
+
+    def set_emulator(self, system_id, emulator_id):
+        self.settings.set_emulator(system_id, emulator_id)
+        self.fill_emulators()
+        self.mark_changed()
+
+    # A page of choices, usable with the d-pad ------------------------------------
+
+    def choice_page(self, title, options, on_choice):
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup()
+        for value, label, subtitle in options:
+            row = Adw.ActionRow(title=label, subtitle=subtitle, activatable=True)
+            row.connect("activated", lambda _r, v=value: (on_choice(v), self.pop_subpage()))
+            group.add(row)
+        page.add(group)
+        self.push_subpage(Adw.NavigationPage(title=title, child=self.toolbar(page)))
 
     @staticmethod
     def toolbar(content):

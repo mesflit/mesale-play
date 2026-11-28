@@ -6,6 +6,8 @@ hidden     [game key]
 titles     {game key: title}: names of hidden games, to list them in Settings
 games      [{id, title, command or app, cover}]: games the user added
 played     {game key: Unix time}: when Play last started each game
+rom_folders [{path, system}]: folders of game files; system "auto" finds it from subfolders
+emulators  {system id: emulator id}: the emulator chosen for a system
 sort       "recent" or "title"
 """
 import json
@@ -17,7 +19,8 @@ def default_path():
     config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
     return os.path.join(config, "mesale-play", "settings.json")
 
-DEFAULTS = {"sources": {}, "favorites": [], "hidden": [], "titles": {}, "games": [], "played": {}, "sort": "recent"}
+DEFAULTS = {"sources": {}, "favorites": [], "hidden": [], "titles": {}, "games": [], "played": {}, "sort": "recent",
+            "rom_folders": [], "emulators": {}}
 
 
 class Settings:
@@ -74,4 +77,20 @@ class Settings:
 
     def remove_game(self, game_id):
         self.data["games"] = [g for g in self.data["games"] if g["id"] != game_id]
+        self.save()
+
+    def add_rom_folder(self, path, system="auto"):
+        self.data["rom_folders"] = [f for f in self.data["rom_folders"] if f["path"] != path]
+        self.data["rom_folders"].append({"path": path, "system": system})
+        self.save()
+
+    def remove_rom_folder(self, path):
+        self.data["rom_folders"] = [f for f in self.data["rom_folders"] if f["path"] != path]
+        self.save()
+
+    def set_emulator(self, system_id, emulator_id):
+        if emulator_id:
+            self.data["emulators"][system_id] = emulator_id
+        else:
+            self.data["emulators"].pop(system_id, None)
         self.save()

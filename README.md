@@ -11,10 +11,20 @@ Mesale Play finds your games and starts each through its own launcher:
 - **Bottles**: the programs you added to a bottle
 - **itch.io**: games installed with the itch app
 - **RetroArch**: the games in your playlists, with their cores and box art
+- **Emulators**: your ROM folders and the game folders Dolphin, DuckStation, PCSX2,
+  RPCS3, Ryujinx and Cemu already know, for 26 systems from NES to PlayStation 3
 - **Your games**: any installed app or any command
 
 Each source can be turned off in Settings. Games can be marked as favorites or hidden.
-Emulators with ROM folders you choose are on the way.
+
+### ROM folders
+
+`~/Games/ROMs` and `~/ROMs` are read when they exist. Add any other folder in Settings,
+either for one system or sorted into subfolders named after systems (`snes`, `ps2`,
+`gba`… as ES-DE names them). Each system starts with the best emulator installed, or
+the one you choose in Settings. Multi-disc games are one game through their `.m3u`.
+
+Mesale Play never provides or downloads games or BIOS files: use copies you own.
 
 - **Gamepad:** A play, B back, X sort, Y filter, Select options, bumpers switch filter, Start menu.
 - **Keyboard:** arrows, Enter, Esc, S, F, O, M, F5.

@@ -20,6 +20,8 @@ Rules for people and coding agents. Mesale Play ships with Mesale OS
 |---|---|
 | `play/` | The app; installed to `/usr/lib/mesale/play/` |
 | `play/sources/` | Finding games: one module per source, each with a `SOURCE` entry |
+| `play/systems.py` | Consoles, their file types and emulators (standalone, Flatpak or RetroArch cores) |
+| `play/sources/roms.py` | ROM folders (ES-DE subfolders or one system), and the game folders emulators know |
 | `play/settings.py` | `~/.config/mesale-play/settings.json`: sources on or off, favorites, hidden, added games, play times |
 | `play/preferences.py` | The Settings dialog |
 | `play/gamepad.py` | Gamepads through libmanette, as actions |
@@ -40,7 +42,17 @@ Rules for people and coding agents. Mesale Play ships with Mesale OS
    skipped (tools, uninstalled, hidden).
 4. Settings lists it by itself, with a switch.
 
+## Adding a system or an emulator
+
+Add it to `SYSTEMS` or `EMULATORS` in `play/systems.py`: file types, folder names ES-DE
+uses, and emulators best first, with their native commands, Flathub id and arguments.
+Check the Flathub id exists and is not end-of-life. Settings and the ROM source pick it
+up by themselves; add a case to the ROM tests.
+
 ## Gamepad in dialogs
+
+Use rows that open a page of choices (`Preferences.choice_page`), not drop-downs: their
+popovers do not take the d-pad.
 
 GTK's lists ignore plain focus moves, so `Window.move_in_dialog` moves row by row
 and Tab-like past a list. Check every new dialog with the gamepad actions.

@@ -1,10 +1,10 @@
 """Where games come from. Each module here is one source with a SOURCE entry; a source
 reads only local files, and one that fails never hides the others."""
-from . import bottles, custom, heroic, itch, lutris, prism, retroarch, steam
+from . import bottles, custom, heroic, itch, lutris, prism, retroarch, roms, steam
 from .base import Game, Source  # noqa: F401
 
 SOURCES = [steam.SOURCE, heroic.SOURCE, lutris.SOURCE, prism.SOURCE, bottles.SOURCE, itch.SOURCE,
-           retroarch.SOURCE, custom.SOURCE]
+           retroarch.SOURCE, roms.SOURCE, custom.SOURCE]
 
 
 def load(settings=None):

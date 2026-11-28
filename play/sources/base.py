@@ -19,6 +19,7 @@ class Game:
     system: str = ""       # for emulated games: the console
     last_played: int = 0   # Unix time, 0 when never
     origin: str = ""       # the id of the source it came from, set by load()
+    problem: str = ""      # why it cannot start yet, e.g. no emulator installed
 
 
 @dataclass

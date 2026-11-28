@@ -12,7 +12,8 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../play"))
 import sources  # noqa: E402
 from settings import Settings  # noqa: E402
-from sources import bottles, heroic, itch, lutris, prism, retroarch, steam  # noqa: E402
+from sources import bottles, heroic, itch, lutris, prism, retroarch, roms, steam  # noqa: E402
+import struct  # noqa: E402
 
 
 def write(path, text):
@@ -212,6 +213,105 @@ External_Programs:
                          ["retroarch", "-L", "/usr/lib/libretro/snes9x_libretro.so", "/roms/snes/Super Game.sfc"])
         self.assertTrue(games["Super Game: Part 1"].cover.endswith("Super Game_ Part 1.png"))
         self.assertEqual(games["Other"].system, "Nintendo - Super Nintendo Entertainment System")
+
+    def fake_programs(self, *names):
+        """Executables named like emulators, first on PATH for the test."""
+        folder = self.path("bin")
+        for name in names:
+            write(f"{folder}/{name}", "#!/bin/sh\n")
+            os.chmod(f"{folder}/{name}", 0o755)
+        self.old_path = os.environ["PATH"]
+        os.environ["PATH"] = folder
+        self.addCleanup(lambda: os.environ.__setitem__("PATH", self.old_path))
+
+    @staticmethod
+    def sfo(title):
+        """A minimal PARAM.SFO with one TITLE entry."""
+        key, value = b"TITLE\0", title.encode() + b"\0"
+        keys, values = 20 + 16, 20 + 16 + 8
+        head = struct.pack("<4sIIII", b"\0PSF", 0x101, keys, values, 1)
+        entry = struct.pack("<HHIII", 0, 0x0204, len(value), 128, 0)
+        return head + entry + key.ljust(8, b"\0") + value
+
+    def test_rom_folders(self):
+        self.fake_programs("retroarch", "pcsx2-qt", "duckstation-qt")
+        touch(self.path(".config/retroarch/cores/snes9x_libretro.so"))
+        es = self.path("ROMs")
+        touch(f"{es}/snes/Super Game (USA) [!].sfc")
+        touch(f"{es}/snes/notes.txt")
+        touch(f"{es}/psx/Long Game/Long Game (Disc 1).cue")
+        touch(f"{es}/psx/Long Game/Long Game (Disc 1).bin")
+        touch(f"{es}/psx/Long Game/Long Game (Disc 2).cue")
+        write(f"{es}/psx/Long Game/Long Game.m3u", "Long Game (Disc 1).cue\nLong Game (Disc 2).cue\n")
+        touch(f"{es}/ps2/Racer.iso")
+        touch(f"{es}/n64/Kart.z64")
+        os.makedirs(f"{es}/ps3/BLUS00001/PS3_GAME")
+        with open(f"{es}/ps3/BLUS00001/PS3_GAME/PARAM.SFO", "wb") as f:
+            f.write(self.sfo("Space Hero"))
+        touch(f"{es}/ps3/BLUS00001/PS3_GAME/USRDIR/EBOOT.BIN")
+        touch(f"{es}/dos/Quest/QUEST.EXE")
+        touch(f"{es}/dos/quest.conf")
+        touch(f"{es}/notasystem/x.sfc")
+        mine = self.path("Handhelds")
+        touch(f"{mine}/Puzzle.gba")
+        touch(f"{mine}/deeper/Other.gba")
+        settings = Settings()
+        settings.add_rom_folder(mine, "gba")
+
+        games = {g.title: g for g in roms.rom_games(settings)}
+        self.assertEqual(set(games), {"Super Game", "Long Game", "Racer", "Kart", "Space Hero", "quest",
+                                      "Puzzle", "Other"})
+        self.assertEqual(games["Super Game"].source, "SNES")
+        self.assertEqual(games["Super Game"].command[:3], ["retroarch", "-L", self.path(".config/retroarch/cores/snes9x_libretro.so")])
+        self.assertEqual(games["Long Game"].command[-1], f"{es}/psx/Long Game/Long Game.m3u")
+        self.assertEqual(games["Racer"].command, ["pcsx2-qt", "-fullscreen", "--", f"{es}/ps2/Racer.iso"])
+        self.assertEqual(games["Kart"].command, [])
+        self.assertIn("No emulator for Nintendo 64", games["Kart"].problem)
+        self.assertEqual(games["Space Hero"].system, "PlayStation 3")
+        self.assertEqual(games["Puzzle"].source, "Game Boy Advance")
+
+    def test_chosen_emulator(self):
+        self.fake_programs("retroarch", "snes9x-gtk")
+        touch(self.path(".config/retroarch/cores/snes9x_libretro.so"))
+        touch(self.path("Games/ROMs/snes/A.sfc"))
+        settings = Settings()
+        self.assertEqual(roms.rom_games(settings)[0].command[0], "retroarch")   # best installed
+        settings.set_emulator("snes", "snes9x")
+        self.assertEqual(roms.rom_games(settings)[0].command, ["snes9x-gtk", self.path("Games/ROMs/snes/A.sfc")])
+        settings.set_emulator("snes", "ra:bsnes")   # chosen but not installed: the best one instead
+        self.assertEqual(roms.rom_games(settings)[0].command[0], "retroarch")
+
+    def test_emulator_folders(self):
+        self.fake_programs("dolphin-emu", "duckstation-qt", "rpcs3")
+        games_dir = self.path("Dolphin Games")
+        with open(f"{self.home}/gc.iso", "wb"):
+            pass
+        os.makedirs(games_dir)
+        with open(f"{games_dir}/Cube Game.iso", "wb") as f:
+            f.write(b"\0" * 0x1C + b"\xc2\x33\x9f\x3d" + b"\0" * 32)
+        with open(f"{games_dir}/Wii Game.iso", "wb") as f:
+            f.write(b"\0" * 0x18 + b"\x5d\x1c\x9e\xa3" + b"\0" * 36)
+        with open(f"{games_dir}/Packed.rvz", "wb") as f:
+            f.write(b"RVZ\x01" + b"\0" * 0x44 + struct.pack(">I", 2) + b"\0" * 8)
+        write(self.path(".var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu/Dolphin.ini"),
+              f"[General]\nISOPaths = 1\nISOPath0 = {games_dir}\nRecursiveISOPaths = False\n")
+        write(self.path(".local/share/duckstation/settings.ini"),
+              f"[GameList]\nRecursivePaths = {self.home}/psx-a\nRecursivePaths = {self.home}/psx-b\n")
+        touch(f"{self.home}/psx-a/One.chd")
+        touch(f"{self.home}/psx-b/sub/Two.cue")
+        os.makedirs(f"{self.home}/rpcs3/dev_hdd0/game/NPUB30001")
+        with open(f"{self.home}/rpcs3/dev_hdd0/game/NPUB30001/PARAM.SFO", "wb") as f:
+            f.write(self.sfo("Downloaded Game"))
+        write(self.path(".config/rpcs3/games.yml"), f"NPUB30001: {self.home}/rpcs3/dev_hdd0/game/NPUB30001/\n")
+
+        games = {g.title: g for g in roms.rom_games(Settings())}
+        self.assertEqual(set(games), {"Cube Game", "Wii Game", "Packed", "One", "Two", "Downloaded Game"})
+        self.assertEqual(games["Cube Game"].system, "GameCube")
+        self.assertEqual(games["Wii Game"].system, "Wii")
+        self.assertEqual(games["Packed"].system, "Wii")
+        self.assertEqual(games["Cube Game"].command, ["dolphin-emu", "-b", "-e", f"{games_dir}/Cube Game.iso"])
+        self.assertEqual(games["Two"].command[0], "duckstation-qt")
+        self.assertEqual(games["Downloaded Game"].command, ["rpcs3", "--no-gui", f"{self.home}/rpcs3/dev_hdd0/game/NPUB30001"])
 
     def test_settings_and_custom_games(self):
         settings = Settings()

@@ -368,6 +368,9 @@ class Window(Adw.ApplicationWindow):
 
     def launch(self, game):
         """Through the launcher's address, as a program, or as an installed app."""
+        if game.problem:
+            self.toasts.add_toast(Adw.Toast(title=game.problem, timeout=7))
+            return
         try:
             if game.uri:
                 Gio.AppInfo.launch_default_for_uri(game.uri, None)
