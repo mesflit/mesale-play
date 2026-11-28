@@ -35,7 +35,7 @@ def itch_games(_settings=None):
                 continue
             key = f"itch:{row['cave']}"
             games[key] = Game(key=key, title=row["title"], source="itch.io", uri=f"itch://caves/{row['cave']}/launch",
-                              cover=row["cover"] or "", last_played=to_time(row["touched"]) if row["touched"] else 0)
+                              cover_urls=[row["cover"]] if row["cover"] else [], last_played=to_time(row["touched"]) if row["touched"] else 0)
     return list(games.values())
 
 

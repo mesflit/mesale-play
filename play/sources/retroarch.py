@@ -3,6 +3,8 @@ import glob
 import os
 import re
 
+from systems import box_art_urls
+
 from .base import Game, Source, first_file, load_json, roots
 
 FOLDERS = ["~/.config/retroarch", "~/.var/app/org.libretro.RetroArch/config/retroarch"]
@@ -33,7 +35,8 @@ def retroarch_games(_settings=None):
                 cover = first_file(os.path.join(thumbnails, "Named_Boxarts"), [UNSAFE.sub("_", label) + ".png"])
                 key = f"retroarch:{content}"
                 games[key] = Game(key=key, title=label, source="RetroArch", system=name,
-                                  command=[*starter, "-L", core, content], cover=cover)
+                                  command=[*starter, "-L", core, content], cover=cover,
+                                  cover_urls=box_art_urls(name, label))
     return list(games.values())
 
 

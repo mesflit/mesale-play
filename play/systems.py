@@ -6,7 +6,9 @@ when it is installed. Mesale Play never provides games or BIOS files.
 """
 import glob
 import os
+import re
 import shutil
+import urllib.parse
 from dataclasses import dataclass, field
 
 
@@ -90,6 +92,33 @@ SYSTEMS = {s.id: s for s in [
     System("dos", "DOS", (".bat", ".exe", ".com", ".conf"), ("dosbox", "ra:dosbox_pure"), ("pc",)),
     System("xbox", "Xbox", (".iso", ".xiso"), ("xemu",)),
 ]}
+
+# Names in libretro's box art collection (github.com/libretro-thumbnails)
+LIBRETRO = {
+    "nes": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System",
+    "n64": "Nintendo - Nintendo 64", "gb": "Nintendo - Game Boy", "gbc": "Nintendo - Game Boy Color",
+    "gba": "Nintendo - Game Boy Advance", "nds": "Nintendo - Nintendo DS", "3ds": "Nintendo - Nintendo 3DS",
+    "gc": "Nintendo - GameCube", "wii": "Nintendo - Wii", "wiiu": "Nintendo - Wii U",
+    "psx": "Sony - PlayStation", "ps2": "Sony - PlayStation 2", "ps3": "Sony - PlayStation 3",
+    "psp": "Sony - PlayStation Portable", "megadrive": "Sega - Mega Drive - Genesis",
+    "mastersystem": "Sega - Master System - Mark III", "gamegear": "Sega - Game Gear", "saturn": "Sega - Saturn",
+    "dreamcast": "Sega - Dreamcast", "arcade": "FBNeo - Arcade Games", "pce": "NEC - PC Engine - TurboGrafx 16",
+    "atari2600": "Atari - 2600", "dos": "DOS", "xbox": "Microsoft - Xbox",
+}
+THUMBNAILS = "https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/Named_Boxarts/{name}.png"
+UNSAFE = re.compile(r'[&*/:`<>?\\|"]')   # characters libretro replaces with _ in file names
+
+
+def box_art_urls(collection, name):
+    """Addresses of a game's box art in libretro's collection, most likely first. Names there
+    carry the region, so a name without one is also tried with the usual regions."""
+    if not collection or not name:
+        return []
+    names = [name] if "(" in name else [name, f"{name} (USA)", f"{name} (Europe)", f"{name} (World)"]
+    repo = collection.replace(" ", "_")
+    return [THUMBNAILS.format(repo=urllib.parse.quote(repo), name=urllib.parse.quote(UNSAFE.sub("_", n)))
+            for n in names]
+
 
 # Folder name (lower case) -> system id, for ROM folders sorted into subfolders
 FOLDER_NAMES = {name: s.id for s in SYSTEMS.values() for name in (s.id, *s.folders)}

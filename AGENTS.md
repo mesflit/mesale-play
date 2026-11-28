@@ -8,7 +8,8 @@ Rules for people and coding agents. Mesale Play ships with Mesale OS
 - Everything is in English: code, comments, file names, commits, user interface.
 - Everything runs through Nix: `nix flake check` runs the tests.
 - Only local files are read to find games: no accounts, no network. The only network
-  use is downloading cover art, and only when the user turns it on.
+  use is downloading cover art, and only when the user turns it on: a source puts web
+  addresses in `Game.cover_urls`, never in `Game.cover`.
 - Mesale Play never provides or downloads games, ROMs or BIOS files.
 - A source (launcher or emulator) that breaks must never hide the others.
 - The gamepad is ignored while a game has the focus.
@@ -25,7 +26,7 @@ Rules for people and coding agents. Mesale Play ships with Mesale OS
 | `play/settings.py` | `~/.config/mesale-play/settings.json`: sources on or off, favorites, hidden, added games, play times |
 | `play/preferences.py` | The Settings dialog |
 | `play/gamepad.py` | Gamepads through libmanette, as actions |
-| `play/covers.py` | Cover images, downloaded ones cached in `~/.cache/mesale-play` |
+| `play/covers.py` | Cover images: the game's own, else one downloaded earlier, else a download when the user allows it (cached in `~/.cache/mesale-play/covers`; addresses without a picture rest a week) |
 | `data/` | Desktop entry and icon |
 | `tests/` | Readers tested against copies of each launcher's real files |
 | `flake.nix` | `packages.tree`: the installed file tree; `checks`: the tests |

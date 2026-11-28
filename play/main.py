@@ -47,7 +47,7 @@ def played(game):
 class Card(Gtk.FlowBoxChild):
     """A cover; else a square icon over the title; else the title on a soft gradient."""
 
-    def __init__(self, game, favorite):
+    def __init__(self, game, favorite, download_covers):
         super().__init__(css_classes=["card"], focusable=True)
         self.game = game
         style = "".join(c for c in game.source.lower() if c.isalnum())
@@ -62,13 +62,14 @@ class Card(Gtk.FlowBoxChild):
         self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, visible=False)
         overlay.add_overlay(self.picture)
         badge = Gtk.Label(label=game.system and short_system(game.system) or game.source, css_classes=["badge"],
-                          halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=10, margin_bottom=10)
+                          halign=Gtk.Align.START, valign=Gtk.Align.END, margin_start=10, margin_bottom=10,
+                          max_width_chars=20, ellipsize=3)
         overlay.add_overlay(badge)
         self.star = Gtk.Label(label="★", css_classes=["star"], halign=Gtk.Align.END, valign=Gtk.Align.START,
                               margin_end=10, margin_top=8, visible=favorite)
         overlay.add_overlay(self.star)
         self.set_child(overlay)
-        covers.get(game.cover, self.show_cover)
+        covers.get(game.cover, game.cover_urls, download_covers, self.show_cover)
 
     def show_cover(self, path):
         self.picture.set_filename(path)
@@ -193,7 +194,7 @@ class Window(Adw.ApplicationWindow):
         self.games, self.errors = games, errors
         self.grid.remove_all()
         for game in games:
-            self.grid.append(Card(game, self.settings.is_in("favorites", game.key)))
+            self.grid.append(Card(game, self.settings.is_in("favorites", game.key), self.settings.data["covers"]))
         self.update_chips()
         self.update_hints()
         self.refilter(keep)
@@ -398,7 +399,7 @@ class Window(Adw.ApplicationWindow):
         if game.command:   # what Play will run, for games started as a program
             dialog.set_body(" ".join(shlex.quote(p) for p in game.command)[:200])
         # Stacked buttons are shown last first
-        for response, label in [("cancel", "Close"), ("hide", "Hide"),
+        for response, label in [("cancel", "Close"), ("hide", "Hide"), ("edit", "Edit…"),
                                 ("favorite", "Remove from favorites" if favorite else "Add to favorites")]:
             dialog.add_response(response, label)
         dialog.set_close_response("cancel")
@@ -413,10 +414,73 @@ class Window(Adw.ApplicationWindow):
             card.star.set_visible(self.settings.toggle("favorites", game.key))
             self.update_chips()
             self.refilter(game.key)
+        elif response == "edit":
+            self.edit(game)
         elif response == "hide":
             self.settings.toggle("hidden", game.key, game.title)
             self.toasts.add_toast(Adw.Toast(title=f"{game.title} is hidden. Settings lists hidden games.", timeout=5))
             self.reload()
+
+    def edit(self, game):
+        """Name, cover and launch options for one game, kept in settings."""
+        edits = self.settings.edits(game.key)
+        dialog = Adw.PreferencesDialog(title=f"Edit {game.title}", search_enabled=False)
+        page = Adw.PreferencesPage()
+        group = Adw.PreferencesGroup()
+        title = Adw.EntryRow(title="Name", text=edits.get("title") or game.title)
+        group.add(title)
+        cover = Adw.ActionRow(title="Cover", subtitle=edits.get("cover") or "The game's own", activatable=True)
+        cover.add_suffix(Gtk.Image(icon_name="document-open-symbolic"))
+        chosen = {"cover": edits.get("cover", "")}
+        cover.connect("activated", lambda _r: self.choose_cover(dialog, cover, chosen))
+        group.add(cover)
+        options = None
+        if game.command:
+            options = Adw.EntryRow(title="Launch options", text=edits.get("options", ""))
+            group.add(options)
+            group.set_description("Options are added to: " + " ".join(shlex.quote(p) for p in game.command)[:160])
+        page.add(group)
+        buttons = Adw.PreferencesGroup()
+        save = Gtk.Button(label="Save", css_classes=["pill", "suggested-action"], halign=Gtk.Align.CENTER)
+        reset = Gtk.Button(label="Back to the game's own", css_classes=["pill", "flat"], halign=Gtk.Align.CENTER,
+                           margin_top=8, visible=bool(edits))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=12)
+        box.append(save)
+        box.append(reset)
+        buttons.add(box)
+        page.add(buttons)
+        dialog.add(page)
+
+        def on_save(_button):
+            name = title.get_text().strip()
+            self.settings.edit_game(game.key, title=name if name and name != game.title or edits.get("title") else "",
+                                    cover=chosen["cover"], options=options.get_text().strip() if options else "")
+            dialog.close()
+            self.reload()
+
+        def on_reset(_button):
+            self.settings.edit_game(game.key)
+            dialog.close()
+            self.reload()
+        save.connect("clicked", on_save)
+        reset.connect("clicked", on_reset)
+        dialog.present(self)
+
+    def choose_cover(self, parent, row, chosen):
+        dialog = Gtk.FileDialog(title="Choose a cover")
+        pictures = Gtk.FileFilter(name="Pictures")
+        pictures.add_pixbuf_formats()
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(pictures)
+        dialog.set_filters(filters)
+
+        def done(d, result):
+            try:
+                chosen["cover"] = d.open_finish(result).get_path()
+                row.set_subtitle(chosen["cover"])
+            except GLib.Error:
+                pass   # cancelled
+        dialog.open(self, None, done)
 
     def preferences(self):
         dialog = Preferences(self.settings, self.games, self.errors)

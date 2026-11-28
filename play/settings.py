@@ -8,6 +8,8 @@ games      [{id, title, command or app, cover}]: games the user added
 played     {game key: Unix time}: when Play last started each game
 rom_folders [{path, system}]: folders of game files; system "auto" finds it from subfolders
 emulators  {system id: emulator id}: the emulator chosen for a system
+covers     download missing covers (off: Play never uses the network)
+edits      {game key: {title, cover, options}}: the user's changes to a game
 sort       "recent" or "title"
 """
 import json
@@ -20,7 +22,7 @@ def default_path():
     return os.path.join(config, "mesale-play", "settings.json")
 
 DEFAULTS = {"sources": {}, "favorites": [], "hidden": [], "titles": {}, "games": [], "played": {}, "sort": "recent",
-            "rom_folders": [], "emulators": {}}
+            "rom_folders": [], "emulators": {}, "covers": False, "edits": {}}
 
 
 class Settings:
@@ -94,3 +96,15 @@ class Settings:
         else:
             self.data["emulators"].pop(system_id, None)
         self.save()
+
+    def edit_game(self, key, title="", cover="", options=""):
+        """Keep only what differs from the game itself; nothing left means no edit."""
+        changes = {k: v for k, v in (("title", title), ("cover", cover), ("options", options)) if v}
+        if changes:
+            self.data["edits"][key] = changes
+        else:
+            self.data["edits"].pop(key, None)
+        self.save()
+
+    def edits(self, key):
+        return self.data["edits"].get(key, {})

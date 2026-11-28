@@ -39,7 +39,8 @@ def heroic_game(runner, source, app, title, store, played):
     info = store.get(app, {})
     cover = info.get("art_square") or info.get("art_cover") or ""
     return Game(key=f"heroic:{runner}:{app}", title=title or info.get("title") or app, source=source,
-                uri=f"heroic://launch/{runner}/{app}", cover=cover, last_played=played.get(app, 0))
+                uri=f"heroic://launch/{runner}/{app}", cover_urls=[cover] if cover else [],
+                last_played=played.get(app, 0))
 
 
 def heroic_games(_settings=None):

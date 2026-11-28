@@ -14,6 +14,9 @@ import sources  # noqa: E402
 from settings import Settings  # noqa: E402
 from sources import bottles, heroic, itch, lutris, prism, retroarch, roms, steam  # noqa: E402
 import struct  # noqa: E402
+import time  # noqa: E402
+import covers  # noqa: E402
+import systems  # noqa: E402
 
 
 def write(path, text):
@@ -45,11 +48,14 @@ class LibraryTest(unittest.TestCase):
         self.old_home = os.environ.get("HOME")
         os.environ["HOME"] = self.home
         self.old_config = os.environ.pop("XDG_CONFIG_HOME", None)   # settings go into the test home
+        self.old_cache = os.environ.pop("XDG_CACHE_HOME", None)
 
     def tearDown(self):
         os.environ["HOME"] = self.old_home
         if self.old_config is not None:
             os.environ["XDG_CONFIG_HOME"] = self.old_config
+        if self.old_cache is not None:
+            os.environ["XDG_CACHE_HOME"] = self.old_cache
 
     def path(self, *parts):
         return os.path.join(self.home, *parts)
@@ -107,7 +113,7 @@ class LibraryTest(unittest.TestCase):
         games = {g.title: g for g in heroic.heroic_games()}
         self.assertEqual(set(games), {"Fortnite", "The Witcher: Enhanced Edition", "Amazon Game", "My Emulator"})
         self.assertEqual(games["Fortnite"].uri, "heroic://launch/legendary/Fortnite")
-        self.assertEqual(games["Fortnite"].cover, "https://cdn.example/fn.jpg")
+        self.assertEqual(games["Fortnite"].cover_urls, ["https://cdn.example/fn.jpg"])   # downloaded only when allowed
         self.assertGreater(games["Fortnite"].last_played, 1700000000)
         self.assertEqual(games["The Witcher: Enhanced Edition"].source, "GOG")
         self.assertEqual(games["Amazon Game"].uri, "heroic://launch/nile/amzn1.adg")
@@ -312,6 +318,70 @@ External_Programs:
         self.assertEqual(games["Cube Game"].command, ["dolphin-emu", "-b", "-e", f"{games_dir}/Cube Game.iso"])
         self.assertEqual(games["Two"].command[0], "duckstation-qt")
         self.assertEqual(games["Downloaded Game"].command, ["rpcs3", "--no-gui", f"{self.home}/rpcs3/dev_hdd0/game/NPUB30001"])
+
+    def test_box_art_addresses(self):
+        urls = systems.box_art_urls("Sony - PlayStation", "Final Fantasy VII (USA) (Disc 1)")
+        self.assertEqual(urls, ["https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation/master/"
+                                "Named_Boxarts/Final%20Fantasy%20VII%20%28USA%29%20%28Disc%201%29.png"])
+        urls = systems.box_art_urls("Nintendo - Nintendo 64", "Mario: Kart & Co")
+        self.assertEqual(len(urls), 4)   # no region in the name: the usual ones are tried too
+        self.assertIn("Mario_%20Kart%20_%20Co%20%28USA%29.png", urls[1])
+        self.assertEqual(systems.box_art_urls(None, "x"), [])
+
+    def test_cover_addresses_from_sources(self):
+        self.fake_programs("duckstation-qt")
+        touch(self.path("ROMs/psx/Long Game (USA)/Long Game (USA) (Disc 1).cue"))
+        write(self.path("ROMs/psx/Long Game (USA)/Long Game (USA).m3u"), "Long Game (USA) (Disc 1).cue\n")
+        touch(self.path("ROMs/snes/Plain.sfc"))
+        games = {g.title: g for g in roms.rom_games(Settings())}
+        self.assertTrue(games["Long Game"].cover_urls[0].endswith("Long%20Game%20%28USA%29%20%28Disc%201%29.png"))
+        self.assertTrue(games["Plain"].cover_urls[1].endswith("Plain%20%28USA%29.png"))
+        root = self.path(".local/share/Steam")
+        write(f"{root}/steamapps/appmanifest_620.acf", manifest(620, "Portal 2"))
+        self.assertIn("/apps/620/library_600x900.jpg", steam.steam_games()[0].cover_urls[0])
+
+    def test_cover_plan(self):
+        local = self.path("art/local.jpg")
+        touch(local)
+        url, other = "https://example.org/a.jpg", "https://example.org/b.jpg"
+        self.assertEqual(covers.plan(local, [url], False), ("file", local))       # its own cover first
+        self.assertIsNone(covers.plan("", [url], False))                         # downloads off: nothing
+        self.assertEqual(covers.plan("", [url, other], True), ("download", [url, other]))
+        touch(covers.cached(other))
+        self.assertEqual(covers.plan("", [url, other], False), ("file", covers.cached(other)))   # earlier download
+        os.remove(covers.cached(other))
+        touch(covers.cached(url) + ".missing")
+        self.assertEqual(covers.plan("", [url, other], True), ("download", [other]))   # missing: not for a week
+        old = time.time() - 8 * 86400
+        os.utime(covers.cached(url) + ".missing", (old, old))
+        self.assertEqual(covers.plan("", [url, other], True), ("download", [url, other]))
+        self.assertIsNone(covers.plan("", ["http://insecure.example/a.jpg"], True))
+        covers.clear()
+        self.assertFalse(os.path.exists(covers.cache_folder()))
+
+    def test_edits(self):
+        settings = Settings()
+        settings.edit_game("rom:/r/Game.iso", title="My Name", cover="/pics/c.png", options="-nogui --fast")
+        settings.edit_game("steam:620", options="-novid")
+        settings.edit_game("rom:/r/Cleared.iso")
+        self.assertNotIn("rom:/r/Cleared.iso", Settings().data["edits"])
+        ps2 = sources.Game("rom:/r/Game.iso", "Game", "PlayStation 2", command=["pcsx2-qt", "-fullscreen", "--", "/r/Game.iso"],
+                           cover_urls=["https://x/y.png"])
+        sources.apply_edits(ps2, Settings().edits(ps2.key))
+        self.assertEqual(ps2.title, "My Name")
+        self.assertEqual((ps2.cover, ps2.cover_urls), ("/pics/c.png", []))
+        self.assertEqual(ps2.command, ["pcsx2-qt", "-fullscreen", "-nogui", "--fast", "--", "/r/Game.iso"])
+        snes = sources.Game("rom:/r/A.sfc", "A", "SNES", command=["retroarch", "-L", "core.so", "/r/A.sfc"])
+        sources.apply_edits(snes, {"options": "--verbose"})
+        self.assertEqual(snes.command, ["retroarch", "-L", "core.so", "--verbose", "/r/A.sfc"])
+        mc = sources.Game("prism:x", "World", "Minecraft", command=["prismlauncher", "--launch", "x"])
+        sources.apply_edits(mc, {"options": "--server mc.example.org"})
+        self.assertEqual(mc.command[-2:], ["--server", "mc.example.org"])
+        portal = sources.Game("steam:620", "Portal 2", "Steam", uri="steam://rungameid/620")
+        sources.apply_edits(portal, {"options": "-novid"})
+        self.assertEqual((portal.uri, portal.command), ("steam://rungameid/620", []))   # an address takes none
+        sources.apply_edits(snes, {"options": "unclosed 'quote"})
+        self.assertEqual(snes.command[-1], "/r/A.sfc")
 
     def test_settings_and_custom_games(self):
         settings = Settings()

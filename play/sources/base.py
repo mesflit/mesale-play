@@ -13,7 +13,8 @@ class Game:
     uri: str = ""          # started through its launcher's address, e.g. steam://rungameid/620
     command: list = field(default_factory=list)   # or as a program: ["prismlauncher", "--launch", "x"]
     app: str = ""          # or as an installed app: a desktop file id
-    cover: str = ""        # portrait art: a local file or an https URL
+    cover: str = ""        # portrait art on this computer
+    cover_urls: list = field(default_factory=list)   # where to download one, tried in order, if allowed
     icon: str = ""         # square art, shown in the middle of the card when there is no cover
     hero: str = ""         # wide background
     system: str = ""       # for emulated games: the console

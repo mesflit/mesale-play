@@ -10,7 +10,7 @@ import os
 import re
 import struct
 
-from systems import FOLDER_NAMES, SYSTEMS, command_for, emulator_name
+from systems import FOLDER_NAMES, LIBRETRO, SYSTEMS, box_art_urls, command_for, emulator_name
 
 from .base import Game, Source, roots
 
@@ -213,7 +213,12 @@ def make_game(path, system_id, settings, cache, preferred=None):
     else:
         title = title_of(os.path.basename(path))
     names = ", ".join(emulator_name(e) for e in system.emulators[:2])
-    return Game(key=f"rom:{path}", title=title, source=system.name, system=system.name,
+    # Box art is named like the file, region included; a .m3u is named after its first disc
+    stem = title if system.directories else os.path.splitext(os.path.basename(path))[0]
+    urls = box_art_urls(LIBRETRO.get(system_id), stem)
+    if path.lower().endswith(".m3u"):
+        urls = box_art_urls(LIBRETRO.get(system_id), f"{stem} (Disc 1)") + urls
+    return Game(key=f"rom:{path}", title=title, source=system.name, system=system.name, cover_urls=urls,
                 command=command or [],
                 problem="" if command else f"No emulator for {system.name} is installed. Mesale Center has {names}.")
 

@@ -105,6 +105,7 @@ def steam_games(_settings=None):
                 games[appid] = Game(
                     key=f"steam:{appid}", title=name, source="Steam", uri=f"steam://rungameid/{appid}",
                     cover=steam_art(root, appid, "library_600x900"), hero=steam_art(root, appid, "library_hero"),
+                    cover_urls=[f"https://shared.steamstatic.com/store_item_assets/steam/apps/{appid}/library_600x900.jpg"],
                     last_played=last)
     return list(games.values())
 

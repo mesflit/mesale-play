@@ -6,6 +6,7 @@ import os
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+import covers
 import sources
 import systems
 from sources.roms import DEFAULT_FOLDERS
@@ -34,6 +35,7 @@ class Preferences(Adw.PreferencesDialog):
         self.emulators = Adw.PreferencesGroup(title="Emulator for each system")
         page.add(self.emulators)
         self.fill_emulators()
+        page.add(self.covers_group())
         self.hidden = Adw.PreferencesGroup(title="Hidden games")
         page.add(self.hidden)
         self.fill_hidden()
@@ -137,6 +139,28 @@ class Preferences(Adw.PreferencesDialog):
         self.fill_added()
         self.mark_changed()
         self.pop_subpage()
+
+    # Covers -----------------------------------------------------------------------
+
+    def covers_group(self):
+        group = Adw.PreferencesGroup(
+            title="Covers",
+            description="Off: Mesale Play never uses the network. On: covers games do not have come from Steam's "
+                        "store, the addresses Heroic and itch.io list, and libretro's box art collection on GitHub. "
+                        "Only the pictures are asked for.")
+        download = Adw.SwitchRow(title="Download missing covers", active=self.settings.data["covers"])
+        download.connect("notify::active", self.on_covers)
+        group.add(download)
+        clear = Adw.ActionRow(title="Remove downloaded covers", activatable=True)
+        clear.add_suffix(Gtk.Image(icon_name="user-trash-symbolic"))
+        clear.connect("activated", lambda _r: (covers.clear(), self.mark_changed()))
+        group.add(clear)
+        return group
+
+    def on_covers(self, row, _param):
+        self.settings.data["covers"] = row.get_active()
+        self.settings.save()
+        self.mark_changed()
 
     # ROM folders ------------------------------------------------------------------
 

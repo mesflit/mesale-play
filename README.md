@@ -15,7 +15,15 @@ Mesale Play finds your games and starts each through its own launcher:
   RPCS3, Ryujinx and Cemu already know, for 26 systems from NES to PlayStation 3
 - **Your games**: any installed app or any command
 
-Each source can be turned off in Settings. Games can be marked as favorites or hidden.
+Each source can be turned off in Settings. Games can be marked as favorites or hidden,
+and each can get its own name, cover and launch options (Select or O, Edit).
+
+### Covers
+
+Covers come from the launchers on this computer. Turn on **Download missing covers** in
+Settings to fill the gaps from Steam's store, the addresses Heroic and itch.io list, and
+[libretro's box art collection](https://github.com/libretro-thumbnails) for emulated
+games. With it off, Mesale Play never uses the network.
 
 ### ROM folders
 
