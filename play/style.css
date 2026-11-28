@@ -43,6 +43,13 @@
 .source-amazon.cover { background: linear-gradient(160deg, #e48a2a, #7a3e0c); }
 .source-lutris.cover { background: linear-gradient(160deg, #d9832f, #6b3a12); }
 .source-heroic.cover { background: linear-gradient(160deg, #3ab0c4, #155461); }
+.source-minecraft.cover { background: linear-gradient(160deg, #5fa848, #2c5a22); }
+.source-bottles.cover { background: linear-gradient(160deg, #c2475a, #5c1d2a); }
+.source-itchio.cover { background: linear-gradient(160deg, #fa5c5c, #8a2531); }
+.source-retroarch.cover { background: linear-gradient(160deg, #5b6bd6, #262d6b); }
+.source-added.cover { background: linear-gradient(160deg, #6a7a99, #2c3447); }
+
+.star { font-size: 20px; color: #ffd76a; text-shadow: 0 1px 4px alpha(#000000, 0.6); }
 
 .cover-title { font-size: 19px; font-weight: 700; color: #ffffff; }
 .badge {

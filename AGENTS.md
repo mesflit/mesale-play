@@ -19,7 +19,9 @@ Rules for people and coding agents. Mesale Play ships with Mesale OS
 | Path | What |
 |---|---|
 | `play/` | The app; installed to `/usr/lib/mesale/play/` |
-| `play/library.py` | Finding games: one reader per launcher |
+| `play/sources/` | Finding games: one module per source, each with a `SOURCE` entry |
+| `play/settings.py` | `~/.config/mesale-play/settings.json`: sources on or off, favorites, hidden, added games, play times |
+| `play/preferences.py` | The Settings dialog |
 | `play/gamepad.py` | Gamepads through libmanette, as actions |
 | `play/covers.py` | Cover images, downloaded ones cached in `~/.cache/mesale-play` |
 | `data/` | Desktop entry and icon |
@@ -28,11 +30,20 @@ Rules for people and coding agents. Mesale Play ships with Mesale OS
 
 ## Adding a launcher or emulator
 
-1. Write a reader that returns `Game`s from the launcher's own files, for native and
-   Flatpak installs.
-2. Add it to `READERS`, and its name to `SOURCES` if it gets a filter.
+1. Add a module to `play/sources/` with a reader that returns `Game`s from the
+   launcher's own files, for native and Flatpak installs (`base.roots` tells which).
+   A game starts through `uri`, `command` or `app`.
+2. Give it a `SOURCE` and list it in `play/sources/__init__.py`. Its `Game.source`
+   label becomes a filter; add the label to `LABELS` in `main.py` for its place, and
+   a `.source-<label>` colour in `style.css`.
 3. Add a test with small copies of the real files, including the cases that must be
    skipped (tools, uninstalled, hidden).
+4. Settings lists it by itself, with a switch.
+
+## Gamepad in dialogs
+
+GTK's lists ignore plain focus moves, so `Window.move_in_dialog` moves row by row
+and Tab-like past a list. Check every new dialog with the gamepad actions.
 
 ## Releasing into Mesale OS
 

@@ -1,5 +1,5 @@
 """Gamepads through libmanette, turned into a few actions:
-up down left right, accept, back, sort, filter, menu, previous, next.
+up down left right, accept, back, sort, filter, options, menu, previous, next.
 
 libmanette maps every known pad to the standard Linux codes, so an Xbox, PlayStation,
 Switch or generic pad all work the same. Without libmanette Play still works with
@@ -17,7 +17,7 @@ except (ValueError, ImportError):
 # Linux input codes (linux/input-event-codes.h). North is the top face button, west the left one.
 BUTTONS = {
     304: "accept", 305: "back", 307: "filter", 308: "sort",   # south, east, north, west
-    310: "previous", 311: "next", 315: "menu", 316: "menu",    # bumpers, start, guide
+    310: "previous", 311: "next", 314: "options", 315: "menu", 316: "menu",   # bumpers, select, start, guide
     544: "up", 545: "down", 546: "left", 547: "right",         # d-pad as buttons
 }
 STICK = {0: ("left", "right"), 1: ("up", "down")}              # left stick

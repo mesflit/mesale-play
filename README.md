@@ -2,12 +2,22 @@
 
 Every game you have, in one fullscreen library made for gamepads.
 
-Mesale Play finds installed games in Steam (native and Flatpak), Heroic (Epic, GOG,
-Amazon, sideloaded) and Lutris, shows them with their covers, and starts each through
-its own launcher. More launchers, Prism Launcher and emulators are on the way.
+Mesale Play finds your games and starts each through its own launcher:
 
-- **Gamepad:** A play, B back, X sort, Y filter, bumpers switch store, Start menu.
-- **Keyboard:** arrows, Enter, Esc, S, F, M, F5.
+- **Steam**, native and Flatpak, every library folder
+- **Heroic**: Epic, GOG, Amazon and sideloaded games
+- **Lutris**
+- **Minecraft**: each Prism Launcher, PolyMC or MultiMC instance starts directly
+- **Bottles**: the programs you added to a bottle
+- **itch.io**: games installed with the itch app
+- **RetroArch**: the games in your playlists, with their cores and box art
+- **Your games**: any installed app or any command
+
+Each source can be turned off in Settings. Games can be marked as favorites or hidden.
+Emulators with ROM folders you choose are on the way.
+
+- **Gamepad:** A play, B back, X sort, Y filter, Select options, bumpers switch filter, Start menu.
+- **Keyboard:** arrows, Enter, Esc, S, F, O, M, F5.
 - Only local files are read: no accounts, no tracking.
 
 Mesale Play is part of [Mesale OS](https://github.com/mesflit/mesaleos), where it is an
